@@ -1,0 +1,30 @@
+[Unit]
+Description=Podium connector (read-only Podium inbox for Claude)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=podium-connector
+Group=podium-connector
+EnvironmentFile=/etc/podium-connector.env
+ExecStart=/opt/node/bin/node /opt/podium-connector/server.js
+Restart=always
+RestartSec=5
+StateDirectory=podium-connector
+StateDirectoryMode=0700
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+LockPersonality=yes
+InaccessiblePaths=-/opt/whatsapp-mcp -/data -/var/backups/whatsapp -/etc/cloudflared -/var/lib/nomad-relay -/opt/nomad-relay
+
+[Install]
+WantedBy=multi-user.target

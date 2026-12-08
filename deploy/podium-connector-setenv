@@ -1,0 +1,52 @@
+#!/bin/bash
+# Writes /etc/podium-connector.env. Run by Camden in his own terminal:
+#   ssh -t pi sudo podium-connector-setenv
+# Asks for the two values from Podium's developer portal with hidden input.
+# The connector key and the setup key are made here and kept if they exist.
+# This script contains no secrets.
+set -euo pipefail
+ENV_FILE=/etc/podium-connector.env
+PUBLIC_URL_VALUE="${1:-https://podium.cam-pi.com}"
+
+[ "$(id -u)" -eq 0 ] || { echo "Run this with sudo."; exit 1; }
+getent group podium-connector >/dev/null || { echo "The podium-connector user does not exist yet."; exit 1; }
+
+keep() { # keep VAR: the existing value of VAR, or nothing
+  [ -f "$ENV_FILE" ] && sed -n "s/^$1=//p" "$ENV_FILE" | head -n 1 || true
+}
+ask() { # ask "Label": hidden input, refuses an empty value
+  local value=""
+  while [ -z "$value" ]; do
+    read -rs -p "$1 (input is hidden): " value </dev/tty
+    echo >/dev/tty
+    value="$(printf '%s' "$value" | tr -d '[:space:]')"
+    [ -n "$value" ] || echo "Nothing entered. Try again." >/dev/tty
+  done
+  printf '%s' "$value"
+}
+
+CLIENT_ID="$(ask 'Podium Client ID')"
+CLIENT_SECRET="$(ask 'Podium Client Secret')"
+MCP_TOKEN="$(keep PODIUM_MCP_TOKEN)"
+SETUP="$(keep SETUP_KEY)"
+[ -n "$MCP_TOKEN" ] || MCP_TOKEN="$(openssl rand -hex 32)"
+[ -n "$SETUP" ] || SETUP="$(openssl rand -hex 24)"
+
+[ -f "$ENV_FILE" ] && cp -p "$ENV_FILE" "$ENV_FILE.bak-$(date +%Y%m%d)"
+umask 027
+TMP="$(mktemp /etc/podium-connector.env.XXXXXX)"
+cat >"$TMP" <<ENV
+PODIUM_CLIENT_ID=$CLIENT_ID
+PODIUM_CLIENT_SECRET=$CLIENT_SECRET
+PODIUM_MCP_TOKEN=$MCP_TOKEN
+SETUP_KEY=$SETUP
+PUBLIC_URL=$PUBLIC_URL_VALUE
+STATE_DIR=/var/lib/podium-connector
+HOST=127.0.0.1
+PORT=8780
+TIMEZONE=America/Los_Angeles
+ENV
+chown root:podium-connector "$TMP"
+chmod 640 "$TMP"
+mv "$TMP" "$ENV_FILE"
+echo "Saved. Nothing was displayed. Tell Claude it is done."

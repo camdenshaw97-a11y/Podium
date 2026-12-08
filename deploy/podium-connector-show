@@ -1,0 +1,26 @@
+#!/bin/bash
+# Shows Camden one value on his own screen. Run in his own terminal only:
+#   ssh -t pi sudo podium-connector-show signin    the one-time Podium sign-in link
+#   ssh -t pi sudo podium-connector-show key       the key to paste into Claude's connector settings
+# Refuses to run without a terminal, so it cannot print into a script or a log.
+set -euo pipefail
+ENV_FILE=/etc/podium-connector.env
+[ "$(id -u)" -eq 0 ] || { echo "Run this with sudo."; exit 1; }
+[ -t 1 ] || { echo "Run this in your own terminal window (ssh -t)."; exit 1; }
+value() { sed -n "s/^$1=//p" "$ENV_FILE" | head -n 1; }
+case "${1:-}" in
+  signin)
+    echo "Open this link in a private browser window and sign in to Podium:"
+    echo
+    echo "$(value PUBLIC_URL)/oauth/start?key=$(value SETUP_KEY)"
+    echo
+    echo "If Podium is already connected and you mean to sign in again, add &again=1 to the end."
+    ;;
+  key)
+    echo "Connector address:  $(value PUBLIC_URL)/mcp"
+    echo "Header name:        Authorization"
+    echo "Header value:       Bearer $(value PODIUM_MCP_TOKEN)"
+    ;;
+  *)
+    echo "Use: podium-connector-show signin   or   podium-connector-show key"; exit 1 ;;
+esac
