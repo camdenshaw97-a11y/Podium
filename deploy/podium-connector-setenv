@@ -29,6 +29,7 @@ CLIENT_ID="$(ask 'Podium Client ID')"
 CLIENT_SECRET="$(ask 'Podium Client Secret')"
 MCP_TOKEN="$(keep PODIUM_MCP_TOKEN)"
 SETUP="$(keep SETUP_KEY)"
+APPROVE="$(keep APPROVE_HASH)"
 [ -n "$MCP_TOKEN" ] || MCP_TOKEN="$(openssl rand -hex 32)"
 [ -n "$SETUP" ] || SETUP="$(openssl rand -hex 24)"
 
@@ -46,6 +47,7 @@ HOST=127.0.0.1
 PORT=8780
 TIMEZONE=America/Los_Angeles
 ENV
+[ -z "$APPROVE" ] || echo "APPROVE_HASH=$APPROVE" >>"$TMP"
 chown root:podium-connector "$TMP"
 chmod 640 "$TMP"
 mv "$TMP" "$ENV_FILE"
