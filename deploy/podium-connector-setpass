@@ -1,0 +1,33 @@
+#!/bin/bash
+# Sets the approval password and turns replies on. Run by Camden in his own terminal:
+#   ssh -t pi sudo podium-connector-setpass
+#   ssh -t pi sudo podium-connector-setpass off     turns replies off again
+# Only a salted hash is saved, never the password. This script contains no secrets.
+set -euo pipefail
+ENV_FILE=/etc/podium-connector.env
+[ "$(id -u)" -eq 0 ] || { echo "Run this with sudo."; exit 1; }
+[ -f "$ENV_FILE" ] || { echo "Run podium-connector-setenv first."; exit 1; }
+
+HASH=""
+if [ "${1:-}" != off ]; then
+  [ -t 0 ] || { echo "Run this in your own terminal window (ssh -t)."; exit 1; }
+  read -rs -p "New approval password, 12 characters or more (input is hidden): " ONE; echo
+  [ "${#ONE}" -ge 12 ] || { echo "Too short. Nothing was changed."; exit 1; }
+  read -rs -p "The same again: " TWO; echo
+  [ "$ONE" = "$TWO" ] || { echo "They differ. Nothing was changed."; exit 1; }
+  # Through standard input, so the password never shows in the process list.
+  HASH="$(printf '%s' "$ONE" | /opt/node/bin/node -e '
+    const c = require("crypto"), salt = c.randomBytes(16);
+    console.log(`scrypt:${salt.toString("hex")}:${c.scryptSync(require("fs").readFileSync(0, "utf8"), salt, 32).toString("hex")}`);')"
+fi
+
+cp -p "$ENV_FILE" "$ENV_FILE.bak-$(date +%Y%m%d-%H%M%S)"
+umask 027
+TMP="$(mktemp /etc/podium-connector.env.XXXXXX)"
+grep -v '^APPROVE_HASH=' "$ENV_FILE" >"$TMP"
+[ -z "$HASH" ] || echo "APPROVE_HASH=$HASH" >>"$TMP"
+chown root:podium-connector "$TMP"
+chmod 640 "$TMP"
+mv "$TMP" "$ENV_FILE"
+systemctl restart podium-connector
+[ -n "$HASH" ] && echo "Saved. Replies are on." || echo "Replies are off."

@@ -1,5 +1,5 @@
 [Unit]
-Description=Podium connector (read-only Podium inbox for Claude)
+Description=Podium connector (Podium inbox for Claude; replies need the owner)
 After=network-online.target
 Wants=network-online.target
 
